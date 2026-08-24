@@ -14,6 +14,12 @@ const (
 	OAuthProviderMicrosoft OAuthProvider = "microsoft"
 	OAuthProviderOkta      OAuthProvider = "okta"
 	OAuthProviderLocal     OAuthProvider = "local" // For email/password registrations
+	// OAuthProviderOIDC is any OpenID Connect provider discovered at runtime from its
+	// issuer's /.well-known/openid-configuration — authentik, Keycloak, ZITADEL, Auth0,
+	// Entra ID, or a provider that did not exist when this constant was written.
+	// The three constants above name products; this one names a protocol, which is why
+	// it does not need a sibling every time somebody adopts a different IdP.
+	OAuthProviderOIDC OAuthProvider = "oidc"
 )
 
 // RegistrationRequestStatus represents the status of a registration request
