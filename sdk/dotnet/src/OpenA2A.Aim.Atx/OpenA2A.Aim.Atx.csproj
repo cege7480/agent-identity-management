@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- net10.0 is primary. net8.0 is LTS until November 2026 and costs nothing here.
+         netstandard2.0 was tried and REMOVED: System.Text.Json is absent from its
+         reference assemblies, and the strict parse is built on Utf8JsonReader. -->
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RootNamespace>OpenA2A.Aim.Atx</RootNamespace>
+    <AssemblyName>OpenA2A.Aim.Atx</AssemblyName>
+    <Description>Offline verification of ATX (Agent Trust eXtension) credentials, byte-compatible with the Go, Python, TypeScript and Java reference verifiers.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Ed25519 is the only classical signature algorithm ATX uses, and the BCL has
+         no Ed25519 at any target. This dependency is load-bearing, not a convenience. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenA2A.Aim.Atx.Tests" />
+  </ItemGroup>
+
+
+</Project>
