@@ -1,0 +1,52 @@
+OpenA2A.Aim.Atx
+Copyright 2026 the AIM contributors
+
+This product includes software developed at OpenA2A (https://github.com/opena2a-org).
+
+--------------------------------------------------------------------------------
+Vendored third-party source
+--------------------------------------------------------------------------------
+
+src/OpenA2A.Aim.Atx/ThirdParty/Jcs/ contains the .NET implementation of JSON
+Canonicalization Scheme (RFC 8785) from:
+
+    https://github.com/cyberphone/json-canonicalization
+    Copyright 2018 Anders Rundgren
+    Licensed under the Apache License, Version 2.0
+
+Files, from dotnet/jsoncanonicalizer/ and dotnet/es6numberserializer/:
+
+    JsonCanonicalizer.cs        NumberDToA.cs           NumberFastDToA.cs
+    NumberToJson.cs             NumberDiyFp.cs          NumberFastDToABuilder.cs
+    NumberCachedPowers.cs       NumberDoubleHelper.cs
+
+MODIFICATIONS (Apache-2.0 section 4(b)):
+
+  1. Public types were made `internal`. A consumer that also references the
+     `jsoncanonicalizer` NuGet package would otherwise get duplicate public
+     `Org.Webpki.*` types from two assemblies.
+  2. `#nullable disable` and a `#pragma warning disable` for doc-comment
+     diagnostics were prepended. These files predate nullable reference types;
+     this project builds with TreatWarningsAsErrors, and annotating vendored
+     source would be a rewrite — which is what vendoring exists to avoid.
+
+No behavioural change was made. Each file carries a header stating the same.
+
+WHY VENDORED RATHER THAN A PackageReference:
+
+The Java SDK gets JCS from the Maven artifact `io.github.erdtman:java-json-canonicalization`,
+which is a port of the SAME upstream repository (its `java/` directory to our
+`dotnet/` one). Byte agreement between the two SDKs therefore holds by
+construction rather than by coincidence.
+
+The obvious .NET equivalent, the `jsoncanonicalizer` NuGet package, was
+evaluated and REJECTED: its nuspec carries unedited template metadata
+(`<authors>jsoncanonicalizer</authors>`, `<description>Package Description</description>`),
+declares no license expression and no project URL, and has exactly one published
+version. That is not a supply-chain dependency for a security library. Vendoring
+the Apache-2.0 source at a pinned revision is the smaller risk.
+
+NOTE ON COVERAGE: the ES6 number serializer above is reached only by the
+`declaredPurpose` pass-through, because the ATX v1.1 TBS deliberately encodes
+trustScore as a STRING and every other JSON number in it is an integer. No
+conformance fixture currently exercises a non-integer number through JCS.

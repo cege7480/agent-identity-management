@@ -190,6 +190,14 @@ jobs:
               - 'sdk/java/**'
               - 'apps/backend/internal/infrastructure/registry/**'
               - '.github/workflows/ci.yml'
+            # The .NET ATX verifier and the fixtures it shares with the Java SDK.
+            # sdk/java is listed too: the drift gate below byte-compares the two
+            # fixture copies, so a change to EITHER side must run this job, or the
+            # copies can diverge with nothing noticing.
+            dotnet:
+              - 'sdk/dotnet/**'
+              - 'sdk/java/src/test/resources/atx-fixtures/**'
+              - '.github/workflows/ci.yml'
 
   backend:
     name: Backend (Go)
@@ -516,6 +524,52 @@ jobs:
             exit 1
           fi
 
+  dotnet-conformance:
+    name: ATX Conformance (.NET)
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk/dotnet
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      # The .NET fixtures are a COPY of the Java SDK's. A copy that drifts is worse
+      # than no copy: both suites stay green while testing different credentials, and
+      # "conformant" quietly means two different things. Byte-compare, do not trust.
+      - name: Fixture drift gate
+        working-directory: .
+        run: |
+          set -euo pipefail
+          java_dir=sdk/java/src/test/resources/atx-fixtures
+          net_dir=sdk/dotnet/tests/OpenA2A.Aim.Atx.Tests/atx-fixtures
+          n=$(ls "$java_dir"/*.json | wc -l)
+          if [ "$n" -eq 0 ]; then
+            echo "::error::found no fixtures in $java_dir; the gate would pass vacuously."
+            exit 1
+          fi
+          if ! diff -r "$java_dir" "$net_dir"; then
+            echo "::error::.NET and Java ATX fixtures differ; they must be byte-identical."
+            exit 1
+          fi
+          echo "fixture drift gate: $n fixtures byte-identical across sdk/java and sdk/dotnet."
+
+      - name: Build (warnings are errors)
+        run: dotnet build src/OpenA2A.Aim.Atx/OpenA2A.Aim.Atx.csproj -c Release
+
+      - name: Test net8.0
+        run: dotnet test tests/OpenA2A.Aim.Atx.Tests/OpenA2A.Aim.Atx.Tests.csproj -c Release -f net8.0
+
+      - name: Test net10.0
+        run: dotnet test tests/OpenA2A.Aim.Atx.Tests/OpenA2A.Aim.Atx.Tests.csproj -c Release -f net10.0
+
   ci-gate:
     name: CI Gate
     needs:
@@ -530,6 +584,7 @@ jobs:
         backend,
         integration,
         atx-conformance,
+        dotnet-conformance,
         frontend,
         e2e-empty-state,
       ]
@@ -548,10 +603,11 @@ jobs:
           be='${{ needs.backend.result }}'
           it='${{ needs.integration.result }}'
           ax='${{ needs.atx-conformance.result }}'
+          dx='${{ needs.dotnet-conformance.result }}'
           fe='${{ needs.frontend.result }}'
           ee='${{ needs.e2e-empty-state.result }}'
           echo "secrets-lint=$sl tenant-scoping-lint=$tl workflow-lint=$wl sync-protect-guard=$sp docker-paths-filter=$dp sdk-dependency-audit=$sa changes=$ch"
-          echo "backend=$be integration=$it atx-conformance=$ax frontend=$fe e2e-empty-state=$ee"
+          echo "backend=$be integration=$it atx-conformance=$ax dotnet-conformance=$dx frontend=$fe e2e-empty-state=$ee"
           fail=0
           # Unconditional jobs must succeed outright.
           for pair in "secrets-lint:$sl" "tenant-scoping-lint:$tl" "workflow-lint:$wl" "sync-protect-guard:$sp" "docker-paths-filter:$dp" "sdk-dependency-audit:$sa" "changes:$ch"; do
@@ -561,7 +617,7 @@ jobs:
             fi
           done
           # Path-filtered jobs pass on success or skip; failure/cancel fails.
-          for pair in "backend:$be" "integration:$it" "atx-conformance:$ax" "frontend:$fe" "e2e-empty-state:$ee"; do
+          for pair in "backend:$be" "integration:$it" "atx-conformance:$ax" "dotnet-conformance:$dx" "frontend:$fe" "e2e-empty-state:$ee"; do
             r="${pair#*:}"
             if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
               echo "::error::${pair%%:*} failed or was cancelled ($r)."
